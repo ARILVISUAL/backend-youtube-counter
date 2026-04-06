@@ -3,9 +3,9 @@ import fetch from "node-fetch";
 
 const app = express();
 
-/* 🔥 REMPLACE ICI */
-const API_KEY = "AIzaSyCM4J24vWu8hmc0XAK80o3gt4RB785gcs4";
-const PLAYLIST_ID = "PLxGpajqm6Ho_GwBcLPfC_KNEzyoyDw0Hs";
+/* 🔒 variables sécurisées */
+const API_KEY = process.env.API_KEY;
+const PLAYLIST_ID = process.env.PLAYLIST_ID;
 
 let cache = {
   total: 0,
@@ -16,7 +16,7 @@ app.get("/api/views", async (req, res) => {
 
   try{
 
-    /* 🔒 cache 10 minutes */
+    /* cache 10 minutes */
     if(Date.now() - cache.lastUpdate < 1000 * 60 * 10){
       return res.json({ total: cache.total });
     }
@@ -62,11 +62,15 @@ app.get("/api/views", async (req, res) => {
     res.json({ total });
 
   }catch(e){
+    console.error(e);
     res.status(500).json({ error: true });
   }
 
 });
 
-app.listen(3000, () => {
-  console.log("Server running on http://localhost:3000");
+/* 🔥 IMPORTANT POUR RENDER */
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
 });
