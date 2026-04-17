@@ -3,6 +3,12 @@ import fetch from "node-fetch";
 
 const app = express();
 
+/* 🔥 FIX CORS (OBLIGATOIRE) */
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  next();
+});
+
 /* 🔒 variables sécurisées */
 const API_KEY = process.env.API_KEY;
 const PLAYLIST_ID = process.env.PLAYLIST_ID;
@@ -62,13 +68,13 @@ app.get("/api/views", async (req, res) => {
     res.json({ total });
 
   }catch(e){
-    console.error(e);
+    console.error("ERROR:", e);
     res.status(500).json({ error: true });
   }
 
 });
 
-/* 🔥 IMPORTANT POUR RENDER */
+/* 🔥 PORT POUR RENDER */
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
