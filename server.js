@@ -1,12 +1,20 @@
 // Serveur ARIL : compteur de vues + liste des vidéos de la playlist YouTube.
 //   /api/views   -> { total }
 //   /api/videos  -> { total, videos: [{ id, chaine, titre }] }
+//   /api/credits -> { credits: [{ id, lignes }] }, les lignes des descriptions qui citent Maxime Cherifi
 import { createServer } from "node:http";
 
 // Variables réglées dans Render, onglet Environment. Ne jamais écrire la clé ici.
 const { API_KEY, PLAYLIST_ID, PORT = 3000 } = process.env;
 const API = process.env.YOUTUBE_API_URL || "https://www.googleapis.com/youtube/v3";
 const DUREE = 10 * 60 * 1000; // la playlist est relue au maximum toutes les 10 minutes
+
+// Lignes de la description qui citent Maxime, avec les deux d'avant (le poste est parfois écrit au-dessus)
+const NOM = /ch[eé]rifi|maxime[ _.]*chrf/i;
+function mentions(texte) {
+  const l = (texte || "").split("\n").map(x => x.trim()).filter(Boolean);
+  return l.flatMap((x, i) => NOM.test(x) ? [l.slice(Math.max(0, i - 2), i + 1).map(y => y.slice(0, 400))] : []);
+}
 
 let cache = null, date = 0, enCours = null;
 
@@ -28,7 +36,7 @@ async function lire() {
 
   // Les derniers ajouts à la playlist en premier
   const ids = [...new Set(ajouts.sort((a, b) => b.le.localeCompare(a.le)).map(a => a.id))];
-  const videos = [];
+  const videos = [], credits = [];
   let total = 0;
   for (let i = 0; i < ids.length; i += 50) {
     const lot = ids.slice(i, i + 50);
@@ -39,9 +47,11 @@ async function lire() {
       if (!v) continue; // vidéo privée ou supprimée
       total += Number(v.statistics.viewCount || 0);
       videos.push({ id, chaine: v.snippet.channelTitle, titre: v.snippet.title });
+      const lignes = mentions(v.snippet.description);
+      if (lignes.length) credits.push({ id, lignes });
     }
   }
-  return { total, videos };
+  return { total, videos, credits };
 }
 
 async function donnees() {
@@ -58,10 +68,12 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(objet));
   };
   if (route === "/") return repondre(200, { ok: true });
-  if (route !== "/api/views" && route !== "/api/videos") return repondre(404, { erreur: "Adresse inconnue" });
+  if (!["/api/views", "/api/videos", "/api/credits"].includes(route)) return repondre(404, { erreur: "Adresse inconnue" });
   try {
     const d = await donnees();
-    repondre(200, route === "/api/views" ? { total: d.total } : d);
+    if (route === "/api/views") repondre(200, { total: d.total });
+    else if (route === "/api/credits") repondre(200, { credits: d.credits });
+    else repondre(200, { total: d.total, videos: d.videos });
   } catch (e) {
     console.error(e.message);
     repondre(500, { erreur: e.message });
